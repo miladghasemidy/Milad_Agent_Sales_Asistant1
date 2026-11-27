@@ -97,6 +97,8 @@ function renderAnimatedPortalHtml(env) {
   const geminiCount = getGeminiApiKeys(env).length;
   const groqCount = getGroqApiKeys(env).length;
   const modelsText = `${getGeminiModels(env).join(" · ")} / ${getGroqTextModels(env)[0]}`;
+  const hasServiceAccount = Boolean(String(env.GOOGLE_SERVICE_ACCOUNT_JSON || "").trim());
+  const hasAuthConfigured = parseConfiguredUsers(env).length > 0;
 
   return `<!DOCTYPE html>
 <html lang="fa" dir="rtl">
@@ -106,55 +108,75 @@ function renderAnimatedPortalHtml(env) {
   <title>پنل هوشمند فروش و پیگیری</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg: #090d16;
-      --surface: rgba(17, 24, 39, 0.72);
-      --surface-hover: rgba(26, 36, 58, 0.9);
+      --bg: #060913;
+      --surface: rgba(15, 23, 42, 0.68);
+      --surface-strong: rgba(15, 23, 42, 0.88);
+      --surface-hover: rgba(30, 41, 59, 0.85);
       --border: rgba(148, 163, 184, 0.16);
+      --border-glow: rgba(56, 189, 248, 0.42);
       --text: #f8fafc;
       --muted: #94a3b8;
       --accent: #38bdf8;
-      --accent-2: #a855f7;
+      --accent-2: #818cf8;
+      --accent-3: #c084fc;
       --ok: #34d399;
+      --warn: #fbbf24;
+      --err: #f87171;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
     body {
       font-family: "Vazirmatn", sans-serif;
-      background: var(--bg);
+      background:
+        radial-gradient(circle at 15% 15%, rgba(56, 189, 248, 0.12), transparent 38%),
+        radial-gradient(circle at 85% 80%, rgba(168, 85, 247, 0.14), transparent 42%),
+        var(--bg);
       color: var(--text);
       min-height: 100vh;
       overflow-x: hidden;
       position: relative;
-      padding: 32px 20px 56px;
+      padding: 32px 20px 64px;
+    }
+
+    .grid-bg {
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
+      background-size: 44px 44px;
+      mask-image: radial-gradient(circle at center, black 35%, transparent 85%);
+      pointer-events: none;
+      z-index: 0;
     }
 
     .ambient-orb {
       position: fixed;
       border-radius: 50%;
-      filter: blur(90px);
+      filter: blur(95px);
       pointer-events: none;
       z-index: 0;
-      opacity: 0.35;
+      opacity: 0.38;
       animation: floatOrb 12s ease-in-out infinite alternate;
     }
 
     .orb-1 {
-      width: 360px;
-      height: 360px;
+      width: 380px;
+      height: 380px;
       background: var(--accent);
-      top: -90px;
+      top: -100px;
       right: -80px;
     }
 
     .orb-2 {
-      width: 420px;
-      height: 420px;
-      background: var(--accent-2);
-      bottom: -120px;
+      width: 440px;
+      height: 440px;
+      background: var(--accent-3);
+      bottom: -140px;
       left: -100px;
       animation-delay: -5s;
     }
@@ -165,7 +187,7 @@ function renderAnimatedPortalHtml(env) {
     }
 
     .container {
-      max-width: 1040px;
+      max-width: 1080px;
       margin: 0 auto;
       position: relative;
       z-index: 1;
@@ -173,16 +195,17 @@ function renderAnimatedPortalHtml(env) {
 
     .hero {
       background: var(--surface);
-      backdrop-filter: blur(18px);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
       border: 1px solid var(--border);
       border-radius: 28px;
-      padding: 32px;
+      padding: 30px 32px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 24px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.08);
       animation: riseIn 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
 
@@ -192,11 +215,11 @@ function renderAnimatedPortalHtml(env) {
     }
 
     .brand-mark {
-      width: 60px;
-      height: 60px;
+      width: 62px;
+      height: 62px;
       border-radius: 20px;
-      background: linear-gradient(135deg, rgba(56, 189, 248, 0.18), rgba(168, 85, 247, 0.2));
-      border: 1px solid rgba(148, 163, 184, 0.24);
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(168, 85, 247, 0.24));
+      border: 1px solid rgba(148, 163, 184, 0.28);
       display: grid;
       place-items: center;
       position: relative;
@@ -208,13 +231,13 @@ function renderAnimatedPortalHtml(env) {
       position: absolute;
       inset: -4px;
       border-radius: 23px;
-      border: 1px solid rgba(56, 189, 248, 0.35);
+      border: 1px solid rgba(56, 189, 248, 0.38);
       animation: ringPulse 2.8s ease-out infinite;
     }
 
     @keyframes ringPulse {
       0% { transform: scale(0.96); opacity: 0.75; }
-      100% { transform: scale(1.12); opacity: 0; }
+      100% { transform: scale(1.13); opacity: 0; }
     }
 
     .hero-title-group {
@@ -242,10 +265,10 @@ function renderAnimatedPortalHtml(env) {
       display: inline-flex;
       align-items: center;
       gap: 10px;
-      padding: 10px 16px;
+      padding: 10px 18px;
       border-radius: 999px;
-      background: rgba(52, 211, 153, 0.1);
-      border: 1px solid rgba(52, 211, 153, 0.3);
+      background: rgba(52, 211, 153, 0.12);
+      border: 1px solid rgba(52, 211, 153, 0.32);
       color: var(--ok);
       font-size: 0.85rem;
       font-weight: 600;
@@ -266,19 +289,194 @@ function renderAnimatedPortalHtml(env) {
       100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
     }
 
-    .grid {
+    .portal-split {
       margin-top: 24px;
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-      gap: 18px;
+      grid-template-columns: minmax(300px, 410px) 1fr;
+      gap: 22px;
+      align-items: start;
+    }
+
+    @media (max-width: 860px) {
+      .portal-split {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .login-card {
+      background: var(--surface-strong);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 26px;
+      padding: 28px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      animation: riseIn 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .login-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 15%;
+      right: 15%;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--accent), var(--accent-3), transparent);
+    }
+
+    .login-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+
+    .login-badge {
+      width: 40px;
+      height: 40px;
+      border-radius: 13px;
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.22), rgba(129, 140, 248, 0.22));
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      display: grid;
+      place-items: center;
+      color: var(--accent);
+    }
+
+    .login-title {
+      font-size: 1.15rem;
+      font-weight: 800;
+    }
+
+    .login-desc {
+      font-size: 0.85rem;
+      color: var(--muted);
+      line-height: 1.65;
+      margin-bottom: 20px;
+    }
+
+    .field-group {
+      margin-bottom: 15px;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: #cbd5e1;
+      margin-bottom: 7px;
+    }
+
+    .input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+
+    .glass-input {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: rgba(9, 13, 22, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.92rem;
+      outline: none;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+      direction: ltr;
+      text-align: left;
+    }
+
+    .glass-input:focus {
+      border-color: var(--accent);
+      background: rgba(9, 13, 22, 0.92);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16);
+    }
+
+    .toggle-pass {
+      position: absolute;
+      right: 12px;
+      background: none;
+      border: none;
+      color: var(--muted);
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 0.78rem;
+      padding: 4px 6px;
+      border-radius: 8px;
+    }
+
+    .toggle-pass:hover {
+      color: var(--text);
+      background: rgba(148, 163, 184, 0.12);
+    }
+
+    .submit-btn {
+      width: 100%;
+      margin-top: 6px;
+      padding: 13px 18px;
+      border-radius: 14px;
+      border: none;
+      background: linear-gradient(135deg, #0284c7, #6366f1, #9333ea);
+      background-size: 180% 180%;
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.25s ease, box-shadow 0.25s ease, background-position 0.4s ease;
+      box-shadow: 0 12px 26px rgba(56, 189, 248, 0.24);
+    }
+
+    .submit-btn:hover {
+      transform: translateY(-2px);
+      background-position: 100% 0;
+      box-shadow: 0 16px 34px rgba(99, 102, 241, 0.34);
+    }
+
+    .submit-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .status-banner {
+      margin-top: 14px;
+      padding: 11px 14px;
+      border-radius: 12px;
+      font-size: 0.83rem;
+      line-height: 1.6;
+      display: none;
+    }
+
+    .status-banner.error {
+      display: block;
+      background: rgba(248, 113, 113, 0.12);
+      border: 1px solid rgba(248, 113, 113, 0.35);
+      color: #fecaca;
+    }
+
+    .status-banner.success {
+      display: block;
+      background: rgba(52, 211, 153, 0.12);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      color: #a7f3d0;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
     }
 
     .card {
       background: var(--surface);
-      backdrop-filter: blur(16px);
+      backdrop-filter: blur(18px);
       border: 1px solid var(--border);
       border-radius: 22px;
-      padding: 22px;
+      padding: 20px;
       transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.32s ease, background 0.32s ease;
       animation: riseIn 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
@@ -288,32 +486,27 @@ function renderAnimatedPortalHtml(env) {
     .card:nth-child(4) { animation-delay: 0.24s; }
 
     .card:hover {
-      transform: translateY(-5px);
+      transform: translateY(-4px);
       background: var(--surface-hover);
-      border-color: rgba(56, 189, 248, 0.45);
+      border-color: var(--border-glow);
     }
 
     .card-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
 
     .icon-box {
-      width: 42px;
-      height: 42px;
-      border-radius: 14px;
+      width: 40px;
+      height: 40px;
+      border-radius: 13px;
       background: rgba(56, 189, 248, 0.12);
       border: 1px solid rgba(56, 189, 248, 0.24);
       display: grid;
       place-items: center;
       color: var(--accent);
-    }
-
-    .card:hover .icon-box svg {
-      transform: scale(1.12) rotate(-4deg);
-      transition: transform 0.3s ease;
     }
 
     .card-label {
@@ -322,15 +515,18 @@ function renderAnimatedPortalHtml(env) {
     }
 
     .card-value {
-      font-size: 1.25rem;
+      font-size: 1.15rem;
       font-weight: 800;
       margin-top: 4px;
       direction: ltr;
       text-align: right;
     }
 
+    .card-value.ok { color: var(--ok); }
+    .card-value.err { color: var(--err); }
+
     .card-desc {
-      font-size: 0.84rem;
+      font-size: 0.82rem;
       color: var(--muted);
       margin-top: 8px;
       line-height: 1.65;
@@ -346,43 +542,30 @@ function renderAnimatedPortalHtml(env) {
       to { transform: rotate(360deg); }
     }
 
-    .wave-bar {
-      animation: wavePulse 1.4s ease-in-out infinite;
-      transform-origin: bottom;
-    }
-
-    .wave-bar:nth-child(2) { animation-delay: 0.2s; }
-    .wave-bar:nth-child(3) { animation-delay: 0.4s; }
-
-    @keyframes wavePulse {
-      0%, 100% { transform: scaleY(0.55); }
-      50% { transform: scaleY(1.15); }
-    }
-
     .action-bar {
-      margin-top: 24px;
+      margin-top: 16px;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 22px;
-      padding: 20px 24px;
+      padding: 18px 22px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
+      gap: 14px;
     }
 
     .action-btn {
       display: inline-flex;
       align-items: center;
       gap: 10px;
-      padding: 12px 20px;
+      padding: 11px 18px;
       border-radius: 14px;
       border: 1px solid rgba(56, 189, 248, 0.4);
       background: linear-gradient(135deg, rgba(56, 189, 248, 0.2), rgba(168, 85, 247, 0.2));
       color: #ffffff;
       font-family: inherit;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
       font-weight: 600;
       text-decoration: none;
       transition: transform 0.25s ease, box-shadow 0.25s ease;
@@ -392,16 +575,10 @@ function renderAnimatedPortalHtml(env) {
       transform: translateY(-2px);
       box-shadow: 0 12px 28px rgba(56, 189, 248, 0.22);
     }
-
-    @media (prefers-reduced-motion: reduce) {
-      *, *::before, *::after {
-        animation: none !important;
-        transition: none !important;
-      }
-    }
   </style>
 </head>
 <body>
+  <div class="grid-bg"></div>
   <div class="ambient-orb orb-1"></div>
   <div class="ambient-orb orb-2"></div>
 
@@ -426,84 +603,167 @@ function renderAnimatedPortalHtml(env) {
       </div>
     </section>
 
-    <section class="grid">
-      <article class="card">
-        <div class="card-top">
-          <span class="card-label">موتورهای هوش مصنوعی</span>
-          <div class="icon-box" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 2v4"></path>
-              <path d="M12 18v4"></path>
-              <path d="M4.93 4.93l2.83 2.83"></path>
-              <path d="M16.24 16.24l2.83 2.83"></path>
-              <path d="M2 12h4"></path>
-              <path d="M18 12h4"></path>
-              <path d="M4.93 19.07l2.83-2.83"></path>
-              <path d="M16.24 7.76l2.83-2.83"></path>
+    <section class="portal-split">
+      <div class="login-card">
+        <div class="login-header">
+          <div class="login-badge">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
             </svg>
           </div>
+          <h2 class="login-title">ورود و تست اعتبارسنجی</h2>
         </div>
-        <div class="card-value">${geminiCount} Gemini · ${groqCount} Groq</div>
-        <p class="card-desc">زنجیره مدل‌ها: ${modelsText}</p>
-      </article>
+        <p class="login-desc">
+          نام کاربری و رمز عبور تعریف‌شده در Cloudflare را وارد کنید تا هم اعتبارسنجی تست شود و هم وضعیت اتصال به شیت بررسی گردد.
+        </p>
 
-      <article class="card">
-        <div class="card-top">
-          <span class="card-label">تحلیل صوت و مکالمه</span>
-          <div class="icon-box" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-              <line class="wave-bar" x1="6" y1="7" x2="6" y2="17"></line>
-              <line class="wave-bar" x1="12" y1="4" x2="12" y2="20"></line>
-              <line class="wave-bar" x1="18" y1="8" x2="18" y2="16"></line>
-            </svg>
+        <form id="loginForm">
+          <div class="field-group">
+            <label class="field-label" for="usernameInput">نام کاربری (AUTH_USER)</label>
+            <div class="input-wrap">
+              <input id="usernameInput" class="glass-input" type="text" autocomplete="username" placeholder="مثلاً admin" required />
+            </div>
           </div>
-        </div>
-        <div class="card-value">Voice + PDF</div>
-        <p class="card-desc">استخراج شخصیت، نیازها، آبجکشن‌ها و خروجی گزارش PDF</p>
-      </article>
 
-      <article class="card">
-        <div class="card-top">
-          <span class="card-label">دیتابیس و وضعیت</span>
-          <div class="icon-box" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-              <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
-              <path d="M3 5v14a9 3 0 0 0 18 0V5"></path>
-              <path d="M3 12a9 3 0 0 0 18 0"></path>
-            </svg>
+          <div class="field-group">
+            <label class="field-label" for="passwordInput">رمز عبور (AUTH_PASS)</label>
+            <div class="input-wrap">
+              <input id="passwordInput" class="glass-input" type="password" autocomplete="current-password" placeholder="••••••••" required />
+              <button type="button" class="toggle-pass" id="togglePassBtn">نمایش</button>
+            </div>
           </div>
-        </div>
-        <div class="card-value">${env.DB ? "D1 Connected" : "D1 Pending"}</div>
-        <p class="card-desc">ذخیره نشست کاربران، پیگیری‌های روزانه و اسنپ‌شات تغییرات</p>
-      </article>
 
-      <article class="card">
-        <div class="card-top">
-          <span class="card-label">اتصال گوگل‌شیت</span>
-          <div class="icon-box" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="3" width="18" height="18" rx="3"></rect>
-              <line x1="3" y1="9" x2="21" y2="9"></line>
-              <line x1="3" y1="15" x2="21" y2="15"></line>
-              <line x1="10" y1="3" x2="10" y2="21"></line>
+          <button type="submit" class="submit-btn" id="loginSubmitBtn">ورود به پنل مدیریت</button>
+        </form>
+
+        <div id="loginBanner" class="status-banner"></div>
+      </div>
+
+      <div>
+        <div class="grid">
+          <article class="card">
+            <div class="card-top">
+              <span class="card-label">احراز هویت Google Sheet</span>
+              <div class="icon-box">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                </svg>
+              </div>
+            </div>
+            <div class="card-value ${hasServiceAccount ? "ok" : "err"}">${hasServiceAccount ? "Service Key Ready" : "Missing JSON Key"}</div>
+            <p class="card-desc">
+              ${hasServiceAccount
+                ? "متغیر GOOGLE_SERVICE_ACCOUNT_JSON در Worker تنظیم شده است."
+                : "متغیر GOOGLE_SERVICE_ACCOUNT_JSON در Cloudflare تنظیم نشده است."}
+            </p>
+          </article>
+
+          <article class="card">
+            <div class="card-top">
+              <span class="card-label">تنظیمات ورود (Auth)</span>
+              <div class="icon-box">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <circle cx="12" cy="8" r="4"></circle>
+                  <path d="M6 20v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"></path>
+                </svg>
+              </div>
+            </div>
+            <div class="card-value ${hasAuthConfigured ? "ok" : "err"}">${hasAuthConfigured ? "Auth Active" : "Auth Unset"}</div>
+            <p class="card-desc">
+              ${hasAuthConfigured
+                ? "حساب کاربری در متغیرهای محیطی شناسایی شد."
+                : "متغیرهای AUTH_USER و AUTH_PASS هنوز مقداردهی نشده‌اند."}
+            </p>
+          </article>
+
+          <article class="card">
+            <div class="card-top">
+              <span class="card-label">موتورهای هوش مصنوعی</span>
+              <div class="icon-box">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+                  <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4"></path>
+                </svg>
+              </div>
+            </div>
+            <div class="card-value">${geminiCount} Gemini · ${groqCount} Groq</div>
+            <p class="card-desc">زنجیره مدل‌ها: ${modelsText}</p>
+          </article>
+
+          <article class="card">
+            <div class="card-top">
+              <span class="card-label">دیتابیس و گوگل‌شیت</span>
+              <div class="icon-box">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+                  <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+                  <path d="M3 5v14a9 3 0 0 0 18 0V5"></path>
+                </svg>
+              </div>
+            </div>
+            <div class="card-value">${env.DB ? "D1 Connected" : "D1 Pending"}</div>
+            <p class="card-desc">${env.GOOGLE_SHEET_ID ? "شناسه شیت متصل است" : "GOOGLE_SHEET_ID تنظیم نشده"}</p>
+          </article>
+        </div>
+
+        <section class="action-bar">
+          <p class="subtitle" style="margin:0;">برای بررسی وضعیت وبهوک تلگرام و بایندینگ‌های Worker:</p>
+          <a class="action-btn" href="/setup">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12"></polyline>
             </svg>
-          </div>
-        </div>
-        <div class="card-value">${env.GOOGLE_SHEET_ID ? "Sheet Linked" : "Unset"}</div>
-        <p class="card-desc">تشخیص خودکار ستون‌ها، ثبت نتیجه تماس و انتقال به MIP</p>
-      </article>
-    </section>
-
-    <section class="action-bar">
-      <p class="subtitle" style="margin:0;">برای بررسی وضعیت وبهوک تلگرام و بایندینگ‌های Worker از مسیر زیر استفاده کنید:</p>
-      <a class="action-btn" href="/setup">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <polyline points="20 6 9 17 4 12"></polyline>
-        </svg>
-        <span>بررسی و پیکربندی وبهوک</span>
-      </a>
+            <span>بررسی و پیکربندی وبهوک</span>
+          </a>
+        </section>
+      </div>
     </section>
   </main>
+
+  <script>
+    const toggleBtn = document.getElementById("togglePassBtn");
+    const passInput = document.getElementById("passwordInput");
+    toggleBtn.addEventListener("click", () => {
+      const isHidden = passInput.type === "password";
+      passInput.type = isHidden ? "text" : "password";
+      toggleBtn.textContent = isHidden ? "مخفی" : "نمایش";
+    });
+
+    const form = document.getElementById("loginForm");
+    const banner = document.getElementById("loginBanner");
+    const submitBtn = document.getElementById("loginSubmitBtn");
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      banner.className = "status-banner";
+      banner.style.display = "none";
+      submitBtn.disabled = true;
+      submitBtn.textContent = "در حال بررسی...";
+
+      try {
+        const res = await fetch("/api/login-verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            username: document.getElementById("usernameInput").value,
+            password: passInput.value
+          })
+        });
+        const data = await res.json();
+        if (res.ok && data.ok) {
+          banner.className = "status-banner success";
+          banner.innerHTML = "✅ <strong>" + data.message + "</strong>" + (data.warning ? "<br/>⚠️ " + data.warning : "");
+        } else {
+          banner.className = "status-banner error";
+          banner.textContent = "❌ " + (data.message || "نام کاربری یا رمز عبور اشتباه است.");
+        }
+      } catch (err) {
+        banner.className = "status-banner error";
+        banner.textContent = "⚠️ خطا در ارتباط با سرور: " + err.message;
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "ورود به پنل مدیریت";
+      }
+    });
+  </script>
 </body>
 </html>`;
 }
@@ -571,15 +831,21 @@ function parseConfiguredUsers(env) {
     try {
       const parsed = JSON.parse(env.AUTH_USERS_JSON);
       if (Array.isArray(parsed) && parsed.length > 0) {
-        return parsed.filter((u) => u && u.username && u.password);
+        return parsed
+          .filter((u) => u && String(u.username || "").trim() && String(u.password || "").trim())
+          .map((u) => ({
+            ...u,
+            username: String(u.username).trim(),
+            password: String(u.password).trim()
+          }));
       }
     } catch (e) {
       console.error("Invalid AUTH_USERS_JSON:", e);
     }
   }
 
-  const configuredUser = (env.AUTH_USER || env.DEFAULT_LOGIN_USER || "").trim();
-  const configuredPass = env.AUTH_PASS || env.DEFAULT_LOGIN_PASSWORD || "";
+  const configuredUser = String(env.AUTH_USER || env.DEFAULT_LOGIN_USER || "").trim();
+  const configuredPass = String(env.AUTH_PASS || env.DEFAULT_LOGIN_PASSWORD || "").trim();
   if (configuredUser && configuredPass) {
     return [
       {
@@ -594,8 +860,29 @@ function parseConfiguredUsers(env) {
     ];
   }
 
-  // بدون fallback ناامن به admin / 1234
   return [];
+}
+
+function verifyCredentials(env, rawUsername, rawPassword) {
+  const users = parseConfiguredUsers(env);
+  if (users.length === 0) {
+    return { ok: false, reason: "NO_USERS_CONFIGURED", user: null };
+  }
+
+  const inputUserNorm = normalizeHeaderTitle(toEnglishDigits(String(rawUsername || ""))).replace(/\s+/g, "");
+  const inputPassNorm = toEnglishDigits(String(rawPassword || "")).trim();
+
+  const matchedUser = users.find((u) => {
+    const storedUserNorm = normalizeHeaderTitle(toEnglishDigits(String(u.username || ""))).replace(/\s+/g, "");
+    const storedPassNorm = toEnglishDigits(String(u.password || "")).trim();
+    return storedUserNorm === inputUserNorm && storedPassNorm === inputPassNorm;
+  });
+
+  if (!matchedUser) {
+    return { ok: false, reason: "INVALID_CREDENTIALS", user: null };
+  }
+
+  return { ok: true, reason: "OK", user: matchedUser };
 }
 
 async function getUserWorkspace(env, telegramUserId) {
@@ -704,8 +991,11 @@ async function startLoginFlow(env, chatId, telegramUserId, promptNote = "") {
     await sendTelegramMessage(
       env.BOT_TOKEN,
       chatId,
-      "⚠️ *حساب کاربری در متغیرهای محیطی Worker تنظیم نشده است.*\n" +
-        "لطفاً `AUTH_USERS_JSON` یا `AUTH_USER` و `AUTH_PASS` را در تنظیمات Cloudflare قرار دهید."
+      `╔══════════════════════╗\n` +
+        `  ⚠️ *تنظیمات ورود ناقص است*\n` +
+        `╚══════════════════════╝\n\n` +
+        `متغیرهای \`AUTH_USER\` و \`AUTH_PASS\` (یا \`AUTH_USERS_JSON\`) در تنظیمات **Cloudflare Worker** تعریف نشده‌اند.\n` +
+        `ابتدا آن‌ها را در بخش **Variables and Secrets** ثبت کنید.`
     );
     return;
   }
@@ -721,9 +1011,14 @@ async function startLoginFlow(env, chatId, telegramUserId, promptNote = "") {
     env.BOT_TOKEN,
     chatId,
     (promptNote ? `${promptNote}\n\n` : "") +
-      `🔐 *ورود به حساب کاربری*\n` +
-      `┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n` +
-      `لطفاً **نام کاربری (Username)** خود را ارسال کنید:`
+      `╔══════════════════════╗\n` +
+      `  🔐 *ورود به پنل هوشمند فروش*\n` +
+      `╚══════════════════════╝\n\n` +
+      `✨ خوش آمدید! برای دسترسی به ابزارهای مدیریت شیت و پیگیری‌ها:\n\n` +
+      `▸ *مرحله ۱ از ۲:* لطفاً **نام کاربری (Username)** خود را ارسال کنید:`,
+    {
+      inline_keyboard: [[{ text: "🔄 شروع مجدد ورود", callback_data: "auth:restart" }]]
+    }
   );
 }
 
@@ -745,29 +1040,30 @@ async function handleLoginTextStep(env, chatId, telegramUserId, text) {
     await sendTelegramMessage(
       env.BOT_TOKEN,
       chatId,
-      `🔑 حالا **رمز عبور (Password)** برای کاربری \`${escapeTelegramMarkdown(cleanInput)}\` را وارد کنید:`
+      `╔══════════════════════╗\n` +
+        `  🔑 *تایید هویت کاربر*\n` +
+        `╚══════════════════════╝\n\n` +
+        `👤 *نام کاربری:* \`${escapeTelegramMarkdown(cleanInput)}\`\n` +
+        `▸ *مرحله ۲ از ۲:* حالا **رمز عبور (Password)** را وارد کنید:`,
+      {
+        inline_keyboard: [[{ text: "✏️ تغییر نام کاربری", callback_data: "auth:restart" }]]
+      }
     );
     return true;
   }
 
   if (flow.step === "awaiting_password") {
-    const users = parseConfiguredUsers(env);
-    if (users.length === 0) {
+    const check = verifyCredentials(env, flow.username, cleanInput);
+    if (check.reason === "NO_USERS_CONFIGURED") {
       await sendTelegramMessage(
         env.BOT_TOKEN,
         chatId,
-        "⚠️ هیچ کاربر معتبری در متغیرهای محیطی تنظیم نشده است."
+        "⚠️ متغیرهای `AUTH_USER` و `AUTH_PASS` در کلادفلر تنظیم نشده‌اند."
       );
       return true;
     }
 
-    const matchedUser = users.find(
-      (u) =>
-        String(u.username || "").trim() === String(flow.username || "").trim() &&
-        String(u.password || "") === cleanInput
-    );
-
-    if (!matchedUser) {
+    if (!check.ok || !check.user) {
       await dbPut(
         env,
         `login_flow:${uid}`,
@@ -777,11 +1073,19 @@ async function handleLoginTextStep(env, chatId, telegramUserId, text) {
       await sendTelegramMessage(
         env.BOT_TOKEN,
         chatId,
-        `❌ *نام کاربری یا رمز عبور اشتباه است.*\nلطفاً **نام کاربری** را دوباره وارد کنید:`
+        `╔══════════════════════╗\n` +
+          `  ❌ *عدم تطابق اطلاعات ورود*\n` +
+          `╚══════════════════════╝\n\n` +
+          `نام کاربری یا رمز عبور با مقادیر \`AUTH_USER\` و \`AUTH_PASS\` در کلادفلر مطابقت نداشت.\n` +
+          `🔁 لطفاً **نام کاربری** را دوباره وارد کنید:`,
+        {
+          inline_keyboard: [[{ text: "🔄 تلاش مجدد", callback_data: "auth:restart" }]]
+        }
       );
       return true;
     }
 
+    const matchedUser = check.user;
     await dbDelete(env, `login_flow:${uid}`);
     const ws = await upsertUserWorkspace(env, uid, {
       userId: matchedUser.userId || `user_${matchedUser.username}`,
@@ -792,13 +1096,19 @@ async function handleLoginTextStep(env, chatId, telegramUserId, text) {
       adminChatId: matchedUser.adminChatId || String(chatId)
     });
 
+    const hasServiceAccount = Boolean(String(env.GOOGLE_SERVICE_ACCOUNT_JSON || "").trim());
+    const serviceWarning = hasServiceAccount
+      ? ""
+      : `\n⚠️ *هشدار تنظیمات:* متغیر \`GOOGLE_SERVICE_ACCOUNT_JSON\` در کلادفلر تنظیم نشده است؛ تا زمان ثبت آن، خواندن و نوشتن در گوگل‌شیت غیرفعال خواهد بود.`;
+
     await sendTelegramMessage(
       env.BOT_TOKEN,
       chatId,
-      `✅ *ورود موفقیت‌آمیز بود!*\n` +
+      `✅ *ورود با موفقیت انجام شد!*\n` +
         `👤 *کاربر:* *${escapeTelegramMarkdown(ws.displayName || ws.username)}*\n` +
         (ws.sheetId ? `📊 *شیت متصل:* \`${escapeTelegramMarkdown(ws.sheetId.slice(0, 14))}...\`\n` : "") +
-        `┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n` +
+        serviceWarning +
+        `\n┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n` +
         `منوی سریع و پنل مدیریت فعال شد:`,
       QUICK_SUMMON_KEYBOARD
     );
@@ -842,8 +1152,18 @@ async function handleAuthenticationGate(update, env) {
   }
 
   if (update.callback_query) {
-    await answerCallback(env.BOT_TOKEN, update.callback_query.id, "ابتدا وارد حساب کاربری شوید");
-    await startLoginFlow(env, chatId, uid, "🔒 برای استفاده از دکمه‌ها ابتدا وارد شوید:");
+    const cbData = update.callback_query.data || "";
+    await answerCallback(
+      env.BOT_TOKEN,
+      update.callback_query.id,
+      cbData === "auth:restart" ? "فرم ورود بازنشانی شد" : "ابتدا وارد حساب کاربری شوید"
+    );
+    await startLoginFlow(
+      env,
+      chatId,
+      uid,
+      cbData === "auth:restart" ? "" : "🔒 برای استفاده از دکمه‌ها ابتدا وارد شوید:"
+    );
     return null;
   }
 
@@ -859,7 +1179,7 @@ async function handleAuthenticationGate(update, env) {
     env,
     chatId,
     uid,
-    "🔒 *دسترسی نیازمند ورود به حساب کاربری است.*"
+    "🔒 *دسترسی به دستیار نیازمند ورود به حساب کاربری است.*"
   );
   return null;
 }
@@ -1705,6 +2025,7 @@ function buildPanelWelcomeText(env, webhookStatusLine = "") {
   const geminiKeysCount = getGeminiApiKeys(env).length;
   const groqKeysCount = getGroqApiKeys(env).length;
   const activeModels = `${getGeminiModels(env).join(", ")} ➔ Groq (${getGroqTextModels(env)[0]})`;
+  const hasGoogleKey = Boolean(String(env.GOOGLE_SERVICE_ACCOUNT_JSON || "").trim());
   const tehranTime = new Date().toLocaleTimeString("fa-IR", {
     timeZone: "Asia/Tehran",
     hour: "2-digit",
@@ -1716,6 +2037,7 @@ function buildPanelWelcomeText(env, webhookStatusLine = "") {
     `   🎛 *پـنـل هـوشـمـنـد فـروش و پـیـگـیـری*\n` +
     `✦━━━━━━━━━━━━━━━━━━━━━━✦\n\n` +
     `⚡ *وضعیت:* \`آنلاین (D1 SQL)\`  •  🕒 \`${tehranTime}\`\n` +
+    `📊 *گوگل‌شیت:* ${hasGoogleKey ? "`متصل ✅`" : "`نیازمند GOOGLE_SERVICE_ACCOUNT_JSON ⚠️`"}\n` +
     `🔑 *موتورها:* *${geminiKeysCount}* Gemini  •  *${groqKeysCount}* Groq\n` +
     `🧠 *مدل:* \`${activeModels}\`\n` +
     (webhookStatusLine ? `${webhookStatusLine}\n` : "") +
@@ -1800,6 +2122,43 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
+    if (request.method === "POST" && url.pathname === "/api/login-verify") {
+      try {
+        const body = await request.json();
+        const check = verifyCredentials(env, body.username, body.password);
+        if (!check.ok) {
+          const msg =
+            check.reason === "NO_USERS_CONFIGURED"
+              ? "متغیرهای AUTH_USER و AUTH_PASS در تنظیمات Cloudflare Worker تعریف نشده‌اند."
+              : "نام کاربری یا رمز عبور با مقادیر AUTH_USER و AUTH_PASS در کلادفلر مطابقت ندارد.";
+          return new Response(JSON.stringify({ ok: false, message: msg }), {
+            status: 401,
+            headers: { "Content-Type": "application/json; charset=utf-8" }
+          });
+        }
+
+        const hasServiceAccount = Boolean(String(env.GOOGLE_SERVICE_ACCOUNT_JSON || "").trim());
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            message: `ورود موفقیت‌آمیز بود (${check.user.username}). می‌توانید در ربات تلگرام هم با همین اطلاعات وارد شوید.`,
+            warning: hasServiceAccount
+              ? ""
+              : "متغیر GOOGLE_SERVICE_ACCOUNT_JSON هنوز در تنظیمات Cloudflare تنظیم نشده است."
+          }),
+          {
+            status: 200,
+            headers: { "Content-Type": "application/json; charset=utf-8" }
+          }
+        );
+      } catch (err) {
+        return new Response(JSON.stringify({ ok: false, message: err.message }), {
+          status: 400,
+          headers: { "Content-Type": "application/json; charset=utf-8" }
+        });
+      }
+    }
+
     if (url.pathname === "/setup" || url.pathname === "/debug") {
       const status = await ensureTelegramWebhookConfigured(
         env.BOT_TOKEN,
@@ -1811,6 +2170,9 @@ export default {
           {
             ...status,
             hasD1Binding: Boolean(env.DB),
+            hasGoogleServiceAccountJson: Boolean(String(env.GOOGLE_SERVICE_ACCOUNT_JSON || "").trim()),
+            hasGoogleSheetId: Boolean(String(env.GOOGLE_SHEET_ID || "").trim()),
+            hasAuthUsers: parseConfiguredUsers(env).length > 0,
             hasAdminChatId: Boolean(env.ADMIN_CHAT_ID),
             hasReceiptChannel: Boolean(env.RECEIPT_CHANNEL_ID),
             hasWebhookSecret: Boolean(env.TELEGRAM_WEBHOOK_SECRET)
@@ -5249,168 +5611,142 @@ async function callGroqAudioPipeline(env, analysisPrompt, audioBuffer, mimeType,
   const llmResult = await callGroqText(
     env,
     analysisPrompt,
-    `متن کامل مکالمه پیاده‌سازی‌شده:\n${transcriptText}`,
+    `متن پیاده‌سازی‌شده مکالمه:\n${transcriptText}`,
     jobCtx
   );
 
   return {
-    model: `Groq Whisper (کلید ${usedKeyIdx}) + ${llmResult.model}`,
+    model: `Groq ${whisperModel} + ${llmResult.model} (کلید صوت ${usedKeyIdx})`,
     text: llmResult.text
   };
 }
 
+function getIgnoredTabsSet(env) {
+  const custom = (env.IGNORED_TABS || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return new Set([...DEFAULT_IGNORED_TABS, ...custom]);
+}
+
 async function fetchAllSheetTabs(env, ws = null) {
   const sheetId = getEffectiveSheetId(env, ws);
+  if (!sheetId) {
+    throw new Error("متغیر GOOGLE_SHEET_ID تنظیم نشده است.");
+  }
   const accessToken = await getGoogleAccessToken(env.GOOGLE_SERVICE_ACCOUNT_JSON);
+  const ignoredTabs = getIgnoredTabsSet(env);
+
   const metaRes = await fetch(
-    `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}?fields=sheets.properties.title`,
+    `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}?fields=sheets.properties`,
     { headers: { Authorization: `Bearer ${accessToken}` } }
   );
   const meta = await metaRes.json();
-  if (!meta.sheets) throw new Error("دسترسی به شیت برقرار نشد.");
-
-  const ignored = env.IGNORED_TABS
-    ? env.IGNORED_TABS.split(",").map((t) => t.trim())
-    : DEFAULT_IGNORED_TABS;
+  if (!meta.sheets) {
+    throw new Error("عدم دسترسی به گوگل‌شیت؛ ایمیل Service Account را به شیت Share کنید.");
+  }
 
   return meta.sheets
     .map((s) => s.properties.title)
-    .filter((t) => !ignored.includes(t));
+    .filter((title) => !ignoredTabs.has(title));
 }
 
 async function fetchAllSheetRows(env, ws = null) {
   const sheetId = getEffectiveSheetId(env, ws);
+  if (!sheetId) {
+    throw new Error("متغیر GOOGLE_SHEET_ID تنظیم نشده است.");
+  }
   const accessToken = await getGoogleAccessToken(env.GOOGLE_SERVICE_ACCOUNT_JSON);
-  const metaRes = await fetch(
-    `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}?fields=sheets.properties.title`,
-    { headers: { Authorization: `Bearer ${accessToken}` } }
-  );
-  const meta = await metaRes.json();
-  if (!meta.sheets) throw new Error("دسترسی به شیت برقرار نشد.");
-
-  const ignored = env.IGNORED_TABS
-    ? env.IGNORED_TABS.split(",").map((t) => t.trim())
-    : DEFAULT_IGNORED_TABS;
-
-  const allTabs = meta.sheets
-    .map((s) => s.properties.title)
-    .filter((t) => !ignored.includes(t));
-
-  if (allTabs.length === 0) {
-    return { tabsData: [], currentMap: {}, totalStudents: 0 };
-  }
-
-  const rangesParam = allTabs
-    .map((t) => `ranges=${encodeURIComponent(`${t}!A1:AZ2000`)}`)
-    .join("&");
-
-  const batchRes = await fetch(
-    `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values:batchGet?${rangesParam}`,
-    { headers: { Authorization: `Bearer ${accessToken}` } }
-  );
-  const batchData = await batchRes.json();
-  if (!batchData.valueRanges) {
-    throw new Error(batchData.error?.message || "خطا در خواندن اطلاعات تب‌های شیت");
-  }
-
-  const strikeMapByTab = {};
-  try {
-    const gridRanges = allTabs
-      .map((t) => `ranges=${encodeURIComponent(`${t}!A1:AZ2000`)}`)
-      .join("&");
-    const gridRes = await fetch(
-      `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}?includeGridData=true&fields=sheets(properties.title,data.rowData.values.userEnteredFormat.textFormat.strikethrough,data.rowData.values.effectiveFormat.textFormat.strikethrough)&${gridRanges}`,
-      { headers: { Authorization: `Bearer ${accessToken}` } }
-    );
-    if (gridRes.ok) {
-      const gridJson = await gridRes.json();
-      for (const sh of gridJson.sheets || []) {
-        const shTitle = sh.properties?.title || "";
-        const strikeRows = [];
-        for (const gd of sh.data || []) {
-          for (const rd of gd.rowData || []) {
-            const cellFlags = (rd.values || []).map((v) =>
-              Boolean(
-                v?.userEnteredFormat?.textFormat?.strikethrough ||
-                  v?.effectiveFormat?.textFormat?.strikethrough
-              )
-            );
-            strikeRows.push(cellFlags);
-          }
-        }
-        strikeMapByTab[shTitle] = strikeRows;
-      }
-    }
-  } catch {
-    // در صورت خطای جزئی در gridData، بررسی متنی استرایک‌ترو همچنان فعال می‌ماند
-  }
+  const tabNames = await fetchAllSheetTabs(env, ws);
 
   const tabsData = [];
   const currentMap = {};
   let totalStudents = 0;
 
-  for (let tIdx = 0; tIdx < allTabs.length; tIdx++) {
-    const tab = allTabs[tIdx];
-    const rows = batchData.valueRanges[tIdx]?.values || [];
-    if (rows.length === 0) {
-      tabsData.push({ tab, rows: [] });
-      continue;
-    }
+  for (const tab of tabNames) {
+    const encodedRange = encodeURIComponent(`${tab}!A1:AZ`);
+    const gridFields =
+      "sheets(data(rowData(values(formattedValue,userEnteredFormat.textFormat.strikethrough,effectiveFormat.textFormat.strikethrough))))";
+    const rangeRes = await fetch(
+      `https://sheets.googleapis.com/v4/spreadsheets/${sheetId}?ranges=${encodedRange}&fields=${encodeURIComponent(gridFields)}`,
+      { headers: { Authorization: `Bearer ${accessToken}` } }
+    );
+    const gridData = await rangeRes.json();
+    const rowData = gridData.sheets?.[0]?.data?.[0]?.rowData || [];
 
-    const headerIdx = detectHeaderRowIndex(rows);
-    const headers = rows[headerIdx] || [];
+    const rows = rowData.map((rObj) =>
+      (rObj.values || []).map((cell) => String(cell?.formattedValue ?? ""))
+    );
+    const struckMatrix = rowData.map((rObj) =>
+      (rObj.values || []).map((cell) =>
+        Boolean(
+          cell?.userEnteredFormat?.textFormat?.strikethrough ||
+          cell?.effectiveFormat?.textFormat?.strikethrough
+        )
+      )
+    );
+
+    if (rows.length < 2) continue;
+
+    const headerRowIdx = detectHeaderRowIndex(rows);
+    const headers = rows[headerRowIdx] || [];
     const colMap = resolveDynamicColumnMap(headers);
-    const strikeRows = strikeMapByTab[tab] || [];
-
-    const getCellByRole = (rowArr, role) => {
-      const idx = colMap[role];
-      return idx !== -1 ? String(rowArr[idx] || "").trim() : "";
-    };
 
     const parsedRows = [];
-    for (let i = headerIdx + 1; i < rows.length; i++) {
+
+    for (let i = headerRowIdx + 1; i < rows.length; i++) {
       const r = rows[i] || [];
-      const phone = getCellByRole(r, "phone");
-      const name = getCellByRole(r, "name");
-      if (!phone && !name) continue;
+      const rowStruck = struckMatrix[i] || [];
+      if (r.every((cell) => !String(cell || "").trim())) continue;
 
-      const nameColIndex = colMap.name;
-      const isNameStruck =
-        nameColIndex !== -1 && Array.isArray(strikeRows[i])
-          ? Boolean(strikeRows[i][nameColIndex])
-          : false;
+      const rowNum = i + 1;
 
-      const fields = {
-        entryDate: getCellByRole(r, "entryDate"),
-        rowSerial: getCellByRole(r, "rowSerial"),
-        weekday: getCellByRole(r, "weekday"),
-        phone,
-        name,
-        status: getCellByRole(r, "status"),
-        followCount: getCellByRole(r, "followCount"),
-        goal: getCellByRole(r, "goal"),
-        obstacle: getCellByRole(r, "obstacle"),
-        need: getCellByRole(r, "need"),
-        gonCombined: getCellByRole(r, "gonCombined"),
-        objection: getCellByRole(r, "objection"),
-        description: getCellByRole(r, "description")
-      };
+      const getVal = (idx) => (idx >= 0 && idx < r.length ? String(r[idx] || "").trim() : "");
+      const getStruck = (idx) => (idx >= 0 && idx < rowStruck.length ? Boolean(rowStruck[idx]) : false);
 
+      const rawPhone = getVal(colMap.phone);
+      const phone = normalizePhone(rawPhone);
+      const nameVal = getVal(colMap.name);
+      const isNameStruck = getStruck(colMap.name);
       const messengers = extractActiveMessengersByHeaders(r, colMap);
 
-      const rowObj = {
-        rowNum: i + 1,
-        phone,
-        rawRow: r,
-        fields,
-        messengers,
-        isNameStruck
+      const fields = {
+        entryDate: getVal(colMap.entryDate),
+        rowSerial: getVal(colMap.rowSerial),
+        weekday: getVal(colMap.weekday),
+        phone: rawPhone,
+        name: nameVal,
+        status: getVal(colMap.status),
+        followCount: getVal(colMap.followCount),
+        goal: getVal(colMap.goal),
+        obstacle: getVal(colMap.obstacle),
+        need: getVal(colMap.need),
+        gonCombined: getVal(colMap.gonCombined),
+        objection: getVal(colMap.objection),
+        description: getVal(colMap.description)
       };
-      parsedRows.push(rowObj);
 
-      const normPhone = normalizePhoneKey(phone);
-      const uniqueKey = `${tab}::${normPhone || `row_${i + 1}`}`;
-      currentMap[uniqueKey] = { tab, phone, fields, messengers, isNameStruck };
+      if (!fields.name && !phone && !fields.description && !fields.status) {
+        continue;
+      }
+
+      parsedRows.push({
+        rowNum,
+        phone: phone || rawPhone,
+        isNameStruck,
+        messengers,
+        fields,
+        rawRow: r
+      });
+
+      const snapshotKey = phone ? `${tab}::${phone}` : `${tab}::row_${rowNum}`;
+      currentMap[snapshotKey] = {
+        tab,
+        rowNum,
+        phone: phone || rawPhone,
+        messengers,
+        fields
+      };
       totalStudents++;
     }
 
@@ -5420,26 +5756,45 @@ async function fetchAllSheetRows(env, ws = null) {
   return { tabsData, currentMap, totalStudents };
 }
 
-function extractJsonBlock(text) {
-  const match = text.match(/\{[\s\S]*\}/);
-  return match ? match[0] : text;
-}
-
 function toEnglishDigits(str) {
-  const persian = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"];
-  const arabic = ["٠", "١", "٢", "٣", "٤", "٥", "٦", "٧", "٨", "٩"];
-  let out = String(str);
-  for (let i = 0; i < 10; i++) {
-    out = out.replaceAll(persian[i], String(i)).replaceAll(arabic[i], String(i));
-  }
-  return out;
+  return String(str)
+    .replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d))
+    .replace(/[٠-٩]/g, (d) => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
 }
 
-async function getGoogleAccessToken(serviceAccountJson) {
-  if (!serviceAccountJson) throw new Error("متغیر GOOGLE_SERVICE_ACCOUNT_JSON تنظیم نشده است.");
-  const sa = JSON.parse(serviceAccountJson);
-  const header = { alg: "RS256", typ: "JWT" };
+function normalizePhone(raw) {
+  const digits = toEnglishDigits(raw).replace(/\D/g, "");
+  if (digits.length === 10 && digits.startsWith("9")) return `0${digits}`;
+  if (digits.length === 12 && digits.startsWith("98")) return `0${digits.slice(2)}`;
+  if (digits.length >= 10) return digits;
+  return "";
+}
+
+function extractJsonBlock(rawText) {
+  if (!rawText) return "{}";
+  const match = rawText.match(/\{[\s\S]*\}/);
+  return match ? match[0] : rawText;
+}
+
+async function getGoogleAccessToken(serviceAccountJsonStr) {
+  const raw = String(serviceAccountJsonStr || "").trim();
+  if (!raw) {
+    throw new Error("متغیر GOOGLE_SERVICE_ACCOUNT_JSON تنظیم نشده است.");
+  }
+
+  let sa;
+  try {
+    sa = JSON.parse(raw);
+  } catch {
+    throw new Error("محتوای GOOGLE_SERVICE_ACCOUNT_JSON فرمت JSON معتبر ندارد.");
+  }
+
+  if (!sa.client_email || !sa.private_key) {
+    throw new Error("فایل GOOGLE_SERVICE_ACCOUNT_JSON ناقص است (client_email یا private_key ندارد).");
+  }
+
   const now = Math.floor(Date.now() / 1000);
+  const header = { alg: "RS256", typ: "JWT" };
   const claimSet = {
     iss: sa.client_email,
     scope: "https://www.googleapis.com/auth/spreadsheets",
@@ -5448,22 +5803,22 @@ async function getGoogleAccessToken(serviceAccountJson) {
     iat: now
   };
 
-  const encodeBase64Url = (obj) => {
-    const str = typeof obj === "string" ? obj : JSON.stringify(obj);
-    const bytes = new TextEncoder().encode(str);
-    let binary = "";
-    for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
-    return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-  };
+  const base64url = (obj) =>
+    btoa(unescape(encodeURIComponent(JSON.stringify(obj))))
+      .replace(/=/g, "")
+      .replace(/\+/g, "-")
+      .replace(/\//g, "_");
 
-  const unsignedToken = `${encodeBase64Url(header)}.${encodeBase64Url(claimSet)}`;
-  const pemContents = sa.private_key
-    .replace(/-----BEGIN PRIVATE KEY-----/g, "")
-    .replace(/-----END PRIVATE KEY-----/g, "")
+  const unsignedJwt = `${base64url(header)}.${base64url(claimSet)}`;
+
+  const pemHeader = "-----BEGIN PRIVATE KEY-----";
+  const pemFooter = "-----END PRIVATE KEY-----";
+  const cleanPem = sa.private_key.replace(/\\n/g, "\n");
+  const pemContents = cleanPem
+    .replace(pemHeader, "")
+    .replace(pemFooter, "")
     .replace(/\s+/g, "");
-  const binaryDerString = atob(pemContents);
-  const binaryDer = new Uint8Array(binaryDerString.length);
-  for (let i = 0; i < binaryDerString.length; i++) binaryDer[i] = binaryDerString.charCodeAt(i);
+  const binaryDer = Uint8Array.from(atob(pemContents), (c) => c.charCodeAt(0));
 
   const cryptoKey = await crypto.subtle.importKey(
     "pkcs8",
@@ -5476,14 +5831,15 @@ async function getGoogleAccessToken(serviceAccountJson) {
   const signature = await crypto.subtle.sign(
     "RSASSA-PKCS1-v1_5",
     cryptoKey,
-    new TextEncoder().encode(unsignedToken)
+    new TextEncoder().encode(unsignedJwt)
   );
 
-  const sigBytes = new Uint8Array(signature);
-  let sigBinary = "";
-  for (let i = 0; i < sigBytes.length; i++) sigBinary += String.fromCharCode(sigBytes[i]);
-  const encodedSig = btoa(sigBinary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-  const jwt = `${unsignedToken}.${encodedSig}`;
+  const sigBase64 = btoa(String.fromCharCode(...new Uint8Array(signature)))
+    .replace(/=/g, "")
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_");
+
+  const jwt = `${unsignedJwt}.${sigBase64}`;
 
   const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
@@ -5492,38 +5848,10 @@ async function getGoogleAccessToken(serviceAccountJson) {
   });
 
   const tokenData = await tokenRes.json();
-  if (!tokenData.access_token) throw new Error("خطای احراز هویت گوگل");
+  if (!tokenData.access_token) {
+    throw new Error(`خطا در دریافت توکن گوگل: ${JSON.stringify(tokenData)}`);
+  }
   return tokenData.access_token;
-}
-
-async function sendTelegramMessage(token, chatId, text, replyMarkup = null) {
-  const safeText = text.length > 4000 ? text.slice(0, 3990) + "\n..." : text;
-  const payload = { chat_id: chatId, text: safeText, parse_mode: "Markdown" };
-  if (replyMarkup) payload.reply_markup = replyMarkup;
-
-  let res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload)
-  });
-  let data = await res.json().catch(() => null);
-
-  if (!res.ok || !data || data.ok !== true) {
-    const plainPayload = { chat_id: chatId, text: safeText };
-    if (replyMarkup) plainPayload.reply_markup = replyMarkup;
-    res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(plainPayload)
-    });
-    data = await res.json().catch(() => null);
-  }
-
-  if (!res.ok || !data || data.ok !== true) {
-    throw new Error(`ارسال پیام تلگرام ناموفق بود: ${data?.description || `HTTP ${res.status}`}`);
-  }
-
-  return data.result;
 }
 
 async function sendTelegramDocumentBytes(token, chatId, bytes, filename, mimeType, caption = "") {
@@ -5535,64 +5863,108 @@ async function sendTelegramDocumentBytes(token, chatId, bytes, filename, mimeTyp
     form.append("parse_mode", "Markdown");
   }
 
-  const res = await fetch(`https://api.telegram.org/bot${token}/sendDocument`, {
+  let res = await fetch(`https://api.telegram.org/bot${token}/sendDocument`, {
     method: "POST",
     body: form
   });
-  const data = await res.json().catch(() => null);
+  let data = await res.json().catch(() => null);
+
+  if ((!res.ok || !data || data.ok !== true) && caption) {
+    const retryForm = new FormData();
+    retryForm.append("chat_id", String(chatId));
+    retryForm.append("document", new Blob([bytes], { type: mimeType }), filename);
+    retryForm.append("caption", caption.replace(/[*_`\\]/g, ""));
+    res = await fetch(`https://api.telegram.org/bot${token}/sendDocument`, {
+      method: "POST",
+      body: retryForm
+    });
+    data = await res.json().catch(() => null);
+  }
+
   if (!res.ok || !data || data.ok !== true) {
     throw new Error(`ارسال فایل به تلگرام ناموفق بود: ${data?.description || `HTTP ${res.status}`}`);
   }
-  return data.result;
 }
 
-async function sendLongTelegramMessages(token, chatId, fullText, lastReplyMarkup = null) {
-  const maxLen = 3800;
-  if (fullText.length <= maxLen) {
-    await sendTelegramMessage(token, chatId, fullText, lastReplyMarkup);
-    return;
+async function sendTelegramMessage(token, chatId, text, replyMarkup = null) {
+  const payload = {
+    chat_id: chatId,
+    text,
+    parse_mode: "Markdown"
+  };
+  if (replyMarkup) {
+    payload.reply_markup = replyMarkup;
   }
 
-  const parts = [];
-  let remaining = fullText;
-  while (remaining.length > maxLen) {
-    let splitIdx = remaining.lastIndexOf("\n", maxLen);
-    if (splitIdx < 500) splitIdx = maxLen;
-    parts.push(remaining.slice(0, splitIdx).trim());
-    remaining = remaining.slice(splitIdx).trim();
-  }
-  if (remaining) parts.push(remaining);
+  let res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
 
-  for (let i = 0; i < parts.length; i++) {
-    const isLast = i === parts.length - 1;
-    await sendTelegramMessage(token, chatId, parts[i], isLast ? lastReplyMarkup : null);
+  let data = await res.json().catch(() => null);
+
+  if (!res.ok || !data || data.ok !== true) {
+    const fallbackPayload = {
+      chat_id: chatId,
+      text: String(text).replace(/[*_`\\]/g, "")
+    };
+    if (replyMarkup) {
+      fallbackPayload.reply_markup = replyMarkup;
+    }
+    res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(fallbackPayload)
+    });
+    data = await res.json().catch(() => null);
+  }
+
+  if (!res.ok || !data || data.ok !== true) {
+    throw new Error(`ارسال پیام به تلگرام ناموفق بود: ${data?.description || `HTTP ${res.status}`}`);
   }
 }
 
 async function tryEditTelegramMessage(token, chatId, messageId, text, replyMarkup = null) {
   if (!messageId) return false;
-
-  const body = { chat_id: chatId, message_id: messageId, text, parse_mode: "Markdown" };
-  if (replyMarkup) body.reply_markup = replyMarkup;
+  const payload = {
+    chat_id: chatId,
+    message_id: messageId,
+    text,
+    parse_mode: "Markdown"
+  };
+  if (replyMarkup) {
+    payload.reply_markup = replyMarkup;
+  }
 
   let res = await fetch(`https://api.telegram.org/bot${token}/editMessageText`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body)
+    body: JSON.stringify(payload)
   });
-  let data = await res.json().catch(() => null);
-  if (res.ok && data?.ok === true) return true;
 
-  const plainBody = { chat_id: chatId, message_id: messageId, text };
-  if (replyMarkup) plainBody.reply_markup = replyMarkup;
+  let data = await res.json().catch(() => null);
+  if (res.ok && data && data.ok === true) return true;
+
+  if (data && typeof data.description === "string" && data.description.includes("message is not modified")) {
+    return true;
+  }
+
+  const fallbackPayload = {
+    chat_id: chatId,
+    message_id: messageId,
+    text: String(text).replace(/[*_`\\]/g, "")
+  };
+  if (replyMarkup) {
+    fallbackPayload.reply_markup = replyMarkup;
+  }
   res = await fetch(`https://api.telegram.org/bot${token}/editMessageText`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(plainBody)
+    body: JSON.stringify(fallbackPayload)
   });
   data = await res.json().catch(() => null);
-
-  return Boolean(res.ok && data?.ok === true);
+  return Boolean((res.ok && data && data.ok === true) || (data?.description || "").includes("message is not modified"));
 }
 
 async function updateTelegramReply(token, chatId, messageId, text, replyMarkup = null) {
@@ -5602,10 +5974,32 @@ async function updateTelegramReply(token, chatId, messageId, text, replyMarkup =
   }
 }
 
-async function answerCallback(token, callbackQueryId, text) {
+async function answerCallback(token, callbackQueryId, text = "") {
   await fetch(`https://api.telegram.org/bot${token}/answerCallbackQuery`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ callback_query_id: callbackQueryId, text })
+    body: JSON.stringify({
+      callback_query_id: callbackQueryId,
+      text
+    })
   });
+}
+
+async function sendLongTelegramMessages(token, chatId, fullText, lastReplyMarkup = null) {
+  const MAX_LEN = 3800;
+  const chunks = [];
+  let remaining = fullText;
+
+  while (remaining.length > MAX_LEN) {
+    let splitIdx = remaining.lastIndexOf("\n", MAX_LEN);
+    if (splitIdx < 500) splitIdx = MAX_LEN;
+    chunks.push(remaining.slice(0, splitIdx));
+    remaining = remaining.slice(splitIdx).trim();
+  }
+  if (remaining) chunks.push(remaining);
+
+  for (let i = 0; i < chunks.length; i++) {
+    const isLast = i === chunks.length - 1;
+    await sendTelegramMessage(token, chatId, chunks[i], isLast ? lastReplyMarkup : null);
+  }
 }
